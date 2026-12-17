@@ -1,25 +1,50 @@
-const {Server,sleep,check,say}=require('./lib');const fs=require('fs');const [,,dir,java,port,ver]=process.argv;
-(async()=>{const s=new Server(dir,java,+port,ver);const cd=dir+'/plugins/SchoolUHC';fs.mkdirSync(cd,{recursive:true});
-fs.writeFileSync(cd+'/config.yml','world: uhc\ngrace-seconds: 5\nborder-start: 200\nborder-end: 50\nshrink-seconds: 400\nreconnect-seconds: 12\n');await s.start();try{
-for(const x of ['forceload add -32 -32 48 48','fill -20 150 -20 40 150 20 stone','setworldspawn 0 151 0','gamerule spawn_monsters false','gamerule doMobSpawning false'])await s.ask(x);
-const B={};const conn=async n=>{B[n]=await s.bot(n);B[n]._client.on('error',()=>{});await sleep(900);return B[n]};
-for(const n of ['Adm','Bob','Cyr','Dan'])await conn(n);const A=B.Adm;await s.ask('op Adm');
-await s.ask('kill @e[type=!player]');await s.ask('clear @a');await s.ask('tp @a 10 151 10');
-const setup=async()=>{await s.ask('tp Adm 0 151 0');await say(A,'/uhc setspawn red');await s.ask('tp Adm 20 151 0');await say(A,'/uhc setspawn blue');for(const [n,t] of [['Adm','red'],['Bob','red'],['Cyr','blue'],['Dan','blue']])console.log(n,(await say(B[n],'/uhc join '+t,300)).slice(0,90));return say(A,'/uhc start',1200)};
-const has=(n,i)=>B[n].inventory.items().some(x=>x.name===i);const saw=re=>A.msgs.some(m=>re.test(m));
-console.log(await setup());
-await s.ask('give Bob diamond 5');await s.ask('give Cyr emerald 7');await s.ask('tp Cyr 15 151 15');await s.ask('tp Bob -12 151 12');
-B.Bob.quit();await sleep(4000);check('odpojeni ohlaseno',saw(/Bob se odpojil/),A.msgs.slice(-2).join('|'));check('po 4 s porad ve hre',!saw(/Bob vypadl/));
-await conn('Bob');check('navrat: survival + veci',B.Bob.game.gameMode==='survival'&&has('Bob','diamond'),B.Bob.game.gameMode);check('navrat ohlasen',saw(/Bob je zp/));
-await sleep(10000);check('po navratu uz nevypadne',!saw(/Bob vypadl/));
-B.Bob.quit();await sleep(5000);check('zasoba je spolecna: po 5 s jeste zije',!saw(/Bob vypadl/),A.msgs.slice(-1));await sleep(5000);check('zasoba vycerpana => vyrazen',saw(/Bob vypadl/),A.msgs.slice(-1));
-const it=await s.ask('execute as @e[type=item] run data get entity @s Item');check('diamanty na zemi',/diamond/.test(it),it);
-await conn('Bob');await sleep(1000);check('pozde zpet => spectator bez veci',B.Bob.game.gameMode==='spectator'&&!has('Bob','diamond'),B.Bob.game.gameMode);
-B.Cyr.quit();await sleep(1000);await s.ask('kill Dan',1000);check('zapas ceka na odpojeneho',!saw(/V\u00edt\u011bz\u00ed/));await sleep(13000);check('vyprsi posledni souper => vyhra',saw(/V\u00edt\u011bz\u00ed/),A.msgs.slice(-2).join('|'));
-check('po konci Bob survival',B.Bob.game.gameMode==='survival');const e=await s.ask('execute as @e[type=item] run data get entity @s Item');check('smaragdy na zemi 7x',/emerald/.test(e)&&/7/.test(e),e);await s.ask('kill @e[type=item]');await conn('Cyr');check('Cyr zpet po konci bez veci',!has('Cyr','emerald')&&B.Cyr.game.gameMode==='survival',B.Cyr.game.gameMode);
-// druhy zapas: konec behem odpojeni
-await s.ask('kill @e[type=item]');await s.ask('clear @a');await s.ask('xp set @a 0 levels');await s.ask('xp set @a 0 points');A.msgs.length=0;const g=await setup();check('druhy zapas zacne',/za\u010d\u00edn\u00e1/.test(g),g);
-await s.ask('give Bob diamond 5');B.Bob.quit();await sleep(800);await s.ask('kill Cyr');await s.ask('kill Dan',1500);check('vyhra s odpojenym spoluhracem',saw(/V\u00edt\u011bz\u00ed/));A.msgs.length=0;
-await sleep(13000);check('zadny opozdeny casovac',!saw(/Bob vypadl/),A.msgs.join('|'));await conn('Bob');check('Bob po konci ma veci',has('Bob','diamond')&&B.Bob.game.gameMode==='survival');
-console.log('CHYBY',s.log.split('\n').filter(l=>/ERROR|Exception|at cz\.school/.test(l)).slice(0,10).join('\n'));
-}catch(e){console.log('HARNESS',e.message)}await s.stop();process.exit()})().catch(e=>{console.log('FATAL',e.message);process.exit(1)});
+// Odpojení a návrat: společná zásoba času, vypadlé věci, konec zápasu během odpojení.
+const { run, sleep, check, say, has } = require('./lib');
+
+run(async s => {
+  await s.conf({ mode: 'teams', teams: 2, 'team-size': 15, 'border-start': 200, 'border-end': 50, 'grace-seconds': 5, 'shrink-seconds': 600, 'reconnect-seconds': 12, 'starter-food': 10 });
+  await s.prepare();
+  const B = {};
+  const conn = async n => { B[n] = await s.bot(n); await sleep(900); return B[n]; };
+  for (const n of ['Adm', 'Bob', 'Cyr', 'Dan']) await conn(n);
+  const A = B.Adm; await s.ask('op Adm');
+  const saw = re => A.msgs.some(m => re.test(m));
+  const start = async () => {
+    for (const n of ['Adm', 'Bob']) await say(B[n], '/uhc join red', 250);
+    for (const n of ['Cyr', 'Dan']) await say(B[n], '/uhc join blue', 250);
+    await say(A, '/uhc clean'); A.msgs.length = 0;
+    const out = await say(A, '/uhc start', 1500);
+    check('start', /začíná/.test(out), out);
+    await s.ask('kill @e[type=item]', 200);
+  };
+  const ground = () => s.ask('execute as @e[type=item] run data get entity @s Item', 700);
+
+  await start();
+  await s.ask('give Bob diamond 5'); await s.ask('give Cyr emerald 7'); await s.ask('damage Bob 6');
+  await sleep(6500); await s.ask('damage Bob 6', 700); // až po posledním léčení
+  const hp = B.Bob.health, place = B.Bob.entity.position.clone();
+  B.Bob.quit(); await sleep(4000);
+  check('odpojení ohlášeno', saw(/Bob se odpojil/)); check('po 4 s pořád ve hře', !saw(/Bob vypadl/));
+  await conn('Bob');
+  check('návrat: survival, věci, životy, místo', B.Bob.game.gameMode === 'survival' && has(B.Bob, 'diamond') && B.Bob.health === hp && B.Bob.entity.position.distanceTo(place) < 2, `${hp}->${B.Bob.health}`);
+  check('návrat ohlášen', saw(/Bob je zpět/));
+  await sleep(10000); check('po návratu už nevypadne', !saw(/Bob vypadl/));
+  await s.ask('tp Adm Bob');
+  B.Bob.quit(); await sleep(5000); check('zásoba je společná: po 5 s ještě žije', !saw(/Bob vypadl/));
+  await sleep(5000); check('zásoba vyčerpaná = vyřazen', saw(/Bob vypadl/));
+  let items = await ground(); check('diamanty na zemi', /diamond/.test(items) || has(A, 'diamond'), items);
+  await conn('Bob'); await sleep(1000);
+  check('pozdě zpět = divák bez věcí', B.Bob.game.gameMode === 'spectator' && !has(B.Bob, 'diamond'), B.Bob.game.gameMode);
+  await s.ask('tp Adm Cyr');
+  B.Cyr.quit(); await sleep(1000); await s.ask('kill Dan', 1000); check('zápas čeká na odpojeného', !saw(/Vítězí/));
+  await sleep(13000); check('vypršel poslední soupeř = výhra', saw(/Vítězí tým Červení/), A.msgs.slice(-2).join('|'));
+  check('po konci Bob survival', B.Bob.game.gameMode === 'survival');
+  await conn('Cyr'); check('Cyr zpět po konci bez věcí', !has(B.Cyr, 'emerald') && B.Cyr.game.gameMode === 'survival', B.Cyr.inventory.items().map(i => i.name + i.count).join() + ' ' + B.Cyr.game.gameMode);
+
+  // konec zápasu, zatímco je někdo odpojený
+  await start();
+  await s.ask('give Bob diamond 5'); B.Bob.quit(); await sleep(800); await s.ask('kill Cyr'); await s.ask('kill Dan', 1500);
+  check('výhra s odpojeným spoluhráčem', saw(/Vítězí/)); A.msgs.length = 0;
+  await sleep(13000); check('žádný opožděný časovač', !saw(/Bob vypadl/), A.msgs.join('|'));
+  await conn('Bob'); check('Bob po konci má věci', has(B.Bob, 'diamond') && B.Bob.game.gameMode === 'survival');
+});

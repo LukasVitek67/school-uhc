@@ -1,0 +1,13 @@
+name: SchoolUHC
+version: '2.0.0'
+main: cz.school.uhc.UhcPlugin
+api-version: '1.20'
+description: Školní UHC, každý sám za sebe nebo až osm týmů.
+commands:
+  uhc:
+    description: Přihlášení do UHC a správa zápasu
+    usage: /uhc join, leave, status, rules, team <zpráva>. Pořadatel - settings, set, prepare, clean, start, stop
+permissions:
+  uhc.admin:
+    description: Nastavit a řídit zápas
+    default: op

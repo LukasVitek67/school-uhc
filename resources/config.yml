@@ -1,0 +1,37 @@
+# Všechno níže jde měnit i ve hře: /uhc settings nebo /uhc set <název> <hodnota>.
+
+# Název světa vyhrazeného pro UHC. Nepoužívej běžný survival.
+world: uhc
+
+# teams = týmy, ffa = každý sám za sebe
+mode: teams
+# Počet týmů (2-8) a nejvíc hráčů v jednom týmu
+teams: 2
+team-size: 15
+# Při startu přesunout hráče tak, aby byly týmy stejně velké
+auto-balance: true
+# Smí se spoluhráči zranit navzájem
+friendly-fire: false
+
+# Ochrana před PvP na začátku, v sekundách
+grace-seconds: 600
+# Strana hranice na začátku a na konci, v blocích
+border-start: 1000
+border-end: 50
+# Jak dlouho se hranice zmenšuje, v sekundách
+shrink-seconds: 1800
+
+# Kolik sekund smí být hráč za celý zápas odpojený. 0 = odpojení znamená vyřazení.
+reconnect-seconds: 120
+# Steaky na start pro každého
+starter-food: 10
+# Při začátku PvP všem naposledy doplnit životy
+final-heal: true
+# Ze zabitého hráče padá hlava; s 8 zlatými ingoty je z ní jídlo za 4 srdce
+golden-heads: true
+# Životy v TAB seznamu a pod jménem
+show-health: true
+# Po zastavení hranice živí svítí skrz zdi
+final-glow: true
+# Tečky na liště zkušeností, které ukazují směr k ostatním hráčům (Minecraft 1.21.6 a novější)
+locator-bar: false
